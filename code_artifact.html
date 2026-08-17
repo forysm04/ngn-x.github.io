@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>누구나화투 - 캐주얼 고스톱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .hwatu-card {
+            width: 66px;
+            height: 98px;
+            border-radius: 8px;
+            background: #fffbeb;
+            border: 2px solid #d97706;
+            position: relative;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 4px;
+            overflow: hidden;
+        }
+        @media (min-width: 640px) {
+            .hwatu-card {
+                width: 76px;
+                height: 112px;
+                padding: 6px;
+            }
+        }
+        .hwatu-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.4);
+            border-color: #fbbf24;
+        }
+        .hwatu-card.selected {
+            transform: translateY(-10px);
+            border-color: #ef4444;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.8);
+            background: #fef2f2;
+        }
+        .card-back {
+            background: linear-gradient(135deg, #991b1b 0%, #7f1d1d 100%);
+            border: 2px solid #fef08a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-back::after {
+            content: '花';
+            color: #fef08a;
+            font-size: 1.6rem;
+            font-weight: 900;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+    <header class="bg-slate-900/80 backdrop-blur border-b border-slate-800 py-3 px-4 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">🎴</span>
+                <h1 class="text-xl font-black bg-gradient-to-r from-red-400 via-amber-300 to-yellow-400 bg-clip-text text-transparent">누구나화투</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="toggleModal('guideModal')" class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs sm:text-sm font-bold px-3 py-1.5 rounded-lg transition flex items-center space-x-1 shadow-sm">
+                    <span>📖</span>
+                    <span>족보가이드</span>
+                </button>
+                <button onclick="toggleModal('rulesModal')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg transition">
+                    <span>규칙</span>
+                </button>
+                <button onclick="restartGame()" class="bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-lg transition shadow-md shadow-red-900/30">
+                    새게임
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto p-2 sm:p-4 flex flex-col justify-between gap-3">
+        
+        <!-- Computer Area -->
+        <section class="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-3 shadow-lg">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center font-bold text-sm shadow">🤖</div>
+                    <div>
+                        <h2 class="font-bold text-sm sm:text-base text-indigo-300">컴퓨터 (AI)</h2>
+                        <p class="text-xs text-slate-400" id="comScoreText">점수: 0점</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3 text-xs bg-slate-900/60 px-3 py-1 rounded-full border border-slate-700">
+                    <span>획득 패: <strong id="comCapturedCount" class="text-amber-400">0</strong>장</span>
+                    <span id="comTurnIndicator" class="hidden px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold animate-pulse">턴 진행중</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+                <div class="md:col-span-1 flex items-center space-x-1 overflow-x-auto py-1 min-h-[50px]" id="comHandContainer"></div>
+                <div class="md:col-span-3 bg-slate-900/40 rounded-xl p-2 flex flex-wrap gap-1 items-center overflow-x-auto min-h-[60px]" id="comCapturedContainer">
+                    <span class="text-xs text-slate-500 italic">컴퓨터 획득 패 영역</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Center Board Arena -->
+        <section class="relative bg-emerald-900/40 border-2 border-emerald-600/40 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col items-center justify-center min-h-[200px] sm:min-h-[260px]">
+            <div class="absolute top-3 left-4 right-4 flex justify-between items-center z-10 pointer-events-none">
+                <div class="bg-slate-950/80 backdrop-blur border border-emerald-500/30 px-3 py-1.5 rounded-xl shadow-lg">
+                    <p class="text-xs sm:text-sm font-bold text-emerald-300" id="gameStatusMsg">게임을 시작합니다! 패를 선택하세요.</p>
+                </div>
+                <div class="bg-slate-950/80 backdrop-blur border border-slate-700 px-3 py-1.5 rounded-xl text-xs text-slate-300 shadow-lg">
+                    <span>남은 덱: <strong id="deckCountText" class="text-yellow-400">0</strong>장</span>
+                </div>
+            </div>
+
+            <div class="w-full max-w-4xl mt-10 mb-2">
+                <p class="text-xs font-semibold text-emerald-400/80 mb-2 flex items-center">
+                    <span>🟩 바닥에 깔린 패 (같은 월을 선택해 매칭하세요)</span>
+                </p>
+                <div class="flex flex-wrap gap-2 sm:gap-3 justify-center items-center min-h-[120px] p-2 bg-emerald-950/30 rounded-2xl border border-emerald-800/30" id="floorContainer"></div>
+            </div>
+        </section>
+
+        <!-- Player Area -->
+        <section class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 shadow-xl">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center font-bold text-sm shadow">😎</div>
+                    <div>
+                        <h2 class="font-bold text-sm sm:text-base text-red-300">나 (플레이어)</h2>
+                        <p class="text-xs text-slate-300" id="playerScoreText">점수: 0점 (고 0회)</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2 text-xs bg-slate-900/80 px-3 py-1 rounded-full border border-slate-700">
+                    <span>획득 패: <strong id="playerCapturedCount" class="text-amber-400">0</strong>장</span>
+                    <span id="playerTurnIndicator" class="hidden px-2 py-0.5 rounded bg-red-500 text-white font-bold animate-pulse">내 턴</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <div class="lg:col-span-7 flex flex-col gap-2">
+                    <p class="text-xs text-slate-400">내 손에 든 패 (클릭하여 선택)</p>
+                    <div class="flex flex-wrap gap-2 items-center min-h-[110px] p-2 bg-slate-900/60 rounded-xl border border-slate-700/60 overflow-x-auto" id="playerHandContainer"></div>
+                </div>
+                <div class="lg:col-span-5 flex flex-col gap-2">
+                    <p class="text-xs text-slate-400">내가 획득한 패 모음</p>
+                    <div class="bg-slate-900/60 rounded-xl p-2 flex flex-wrap gap-1 items-center overflow-x-auto min-h-[110px] border border-slate-700/60" id="playerCapturedContainer">
+                        <span class="text-xs text-slate-500 italic">획득한 패가 여기에 정리됩니다</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 족보 가이드 모달 -->
+    <div id="guideModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 shadow-2xl relative">
+            <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-bold text-amber-300 flex items-center space-x-2">
+                    <span>📖</span>
+                    <span>화투 족보 및 점수 계산 가이드</span>
+                </h3>
+                <button onclick="toggleModal('guideModal')" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
+            </div>
+            <div class="space-y-4 text-xs sm:text-sm text-slate-300">
+                <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-700">
+                    <h4 class="font-bold text-yellow-400 mb-1">🌟 광 (光) 족보</h4>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li><strong>삼광:</strong> 광 3장 = 3점</li>
+                        <li><strong>비삼광:</strong> 비광 포함 광 3장 = 2점</li>
+                        <li><strong>사광:</strong> 광 4장 = 4점</li>
+                        <li><strong>오광:</strong> 광 5장 = 15점</li>
+                    </ul>
+                </div>
+                <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-700">
+                    <h4 class="font-bold text-red-400 mb-1">📜 띠 족보 (청단, 홍단, 초단)</h4>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li><strong>홍단:</strong> 1, 2, 3월 홍단 띠 3장 = 3점</li>
+                        <li><strong>청단:</strong> 6, 9, 10월 청단 띠 3장 = 3점</li>
+                        <li><strong>초단:</strong> 4, 5, 7월 초단 띠 3장 = 3점</li>
+                    </ul>
+                </div>
+                <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-700">
+                    <h4 class="font-bold text-emerald-400 mb-1">🐦 열끗 (동물) 족보</h4>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li><strong>고도리:</strong> 2월(새), 4월(뻐꾸기), 8월(기러기) 3장 = 5점</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="mt-6 text-center">
+                <button onclick="toggleModal('guideModal')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-2 rounded-xl transition">
+                    확인 완료
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 규칙 안내 모달 -->
+    <div id="rulesModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+            <h3 class="text-lg font-bold text-amber-300 mb-3">게임 규칙 및 플레이 방법</h3>
+            <div class="text-xs sm:text-sm text-slate-300 space-y-2 mb-5">
+                <p>1. 내 차례에 손패 중 하나를 클릭해 바닥에 냅니다.</p>
+                <p>2. 바닥에 같은 월이 있으면 자동으로 매칭되어 획득합니다.</p>
+                <p>3. 바닥에 같은 월이 없으면 바닥에 깔리며, 덱에서 한 장을 뒤집어 추가로 매칭을 시도합니다.</p>
+                <p>4. <strong>3점 이상</strong>을 달성하면 <strong>[고]</strong> 또는 <strong>[스톱]</strong>을 선택할 수 있습니다!</p>
+            </div>
+            <button onclick="toggleModal('rulesModal')" class="w-full bg-slate-700 hover:bg-slate-600 font-bold py-2 rounded-xl text-white">닫기</button>
+        </div>
+    </div>
+
+    <!-- 고/스톱 선택 모달 -->
+    <div id="goStopModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-500/60 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <div class="text-4xl mb-2 animate-bounce">🎯</div>
+            <h3 class="text-xl font-black text-amber-300 mb-1" id="goStopTitle">3점 달성!</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mb-6" id="goStopDesc">고를 선언하시겠습니까, 스톱하시겠습니까?</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="handleGo()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl transition shadow-lg text-base">
+                    🚀 GO!
+                </button>
+                <button onclick="handleStop()" class="bg-red-600 hover:bg-red-500 text-white font-black py-3 rounded-xl transition shadow-lg text-base">
+                    🛑 STOP
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 게임 결과 정산 모달 -->
+    <div id="resultModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-yellow-500/60 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center">
+            <div class="text-5xl mb-2" id="resultEmoji">🏆</div>
+            <h3 class="text-2xl font-black text-yellow-400 mb-1" id="resultTitle">게임 승리!</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mb-4" id="resultDesc">멋지게 승리를 거머쥐셨습니다.</p>
+            <div class="bg-slate-800/80 rounded-2xl p-4 mb-6 text-left space-y-2 border border-slate-700">
+                <div class="flex justify-between text-sm">
+                    <span class="text-slate-400">플레이어 최종 점수:</span>
+                    <strong class="text-red-400" id="finalPlayerScore">0점</strong>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span class="text-slate-400">컴퓨터 최종 점수:</span>
+                    <strong class="text-indigo-400" id="finalComScore">0점</strong>
+                </div>
+            </div>
+            <button onclick="restartGame()" class="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black py-3 rounded-xl transition shadow-lg text-base">
+                다시 하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const CARD_TEMPLATE = [
+            // 1월: 송학 (소나무와 학, 홍단, 피)
+            { month: 1, type: 'gwang', name: '1월 松鶴 광', label: '광', desc: '송학 광', art: '🌲🦅<br><span class="text-[9px] text-red-600 font-bold">光</span>' },
+            { month: 1, type: 'ribbon', name: '1월 홍단', label: '홍단', desc: '홍단 띠', art: '🌲📜<br><span class="text-[9px] text-red-600 font-bold">홍단</span>' },
+            { month: 1, type: 'pi', name: '1월 피1', label: '피', desc: '일반 피', art: '🌲<br><span class="text-[9px] text-slate-500">솔피</span>' },
+            { month: 1, type: 'pi', name: '1월 피2', label: '피', desc: '일반 피', art: '🌲<br><span class="text-[9px] text-slate-500">솔피</span>' },
+
+            // 2월: 매조 (매화와 꾀꼬리, 홍단, 피)
+            { month: 2, type: 'animal', name: '2월 梅鳥 새', label: '새', desc: '고도리 꾀꼬리', art: '🌸🐦<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 2, type: 'ribbon', name: '2월 홍단', label: '홍단', desc: '홍단 띠', art: '🌸📜<br><span class="text-[9px] text-red-600 font-bold">홍단</span>' },
+            { month: 2, type: 'pi', name: '2월 피1', label: '피', desc: '일반 피', art: '🌸<br><span class="text-[9px] text-slate-500">매피</span>' },
+            { month: 2, type: 'pi', name: '2월 피2', label: '피', desc: '일반 피', art: '🌸<br><span class="text-[9px] text-slate-500">매피</span>' },
+
+            // 3월: 벚꽃 (벚꽃과 幕, 홍단, 피)
+            { month: 3, type: 'gwang', name: '3월 櫻幕 광', label: '광', desc: '벚꽃 광 (3월광)', art: '🌸⛺<br><span class="text-[9px] text-red-600 font-bold">光</span>' },
+            { month: 3, type: 'ribbon', name: '3월 홍단', label: '홍단', desc: '홍단 띠', art: '🌸📜<br><span class="text-[9px] text-red-600 font-bold">홍단</span>' },
+            { month: 3, type: 'pi', name: '3월 피1', label: '피', desc: '일반 피', art: '🌸<br><span class="text-[9px] text-slate-500">벚피</span>' },
+            { month: 3, type: 'pi', name: '3월 피2', label: '피', desc: '일반 피', art: '🌸<br><span class="text-[9px] text-slate-500">벚피</span>' },
+
+            // 4월: 흑싸리 (등나무와 뻐꾸기, 초단, 피)
+            { month: 4, type: 'animal', name: '4월 흑싸리 뻐꾸기', label: '새', desc: '고도리 뻐꾸기', art: '🌿🐦<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 4, type: 'ribbon', name: '4월 초단', label: '초단', desc: '초단 띠', art: '🌿📜<br><span class="text-[9px] text-red-600 font-bold">초단</span>' },
+            { month: 4, type: 'pi', name: '4월 피1', label: '피', desc: '일반 피', art: '🌿<br><span class="text-[9px] text-slate-500">싸리피</span>' },
+            { month: 4, type: 'pi', name: '4월 피2', label: '피', desc: '일반 피', art: '🌿<br><span class="text-[9px] text-slate-500">싸리피</span>' },
+
+            // 5월: 창포 (창포와 다리, 초단, 피)
+            { month: 5, type: 'animal', name: '5월 菖蒲 동물', label: '동물', desc: '창포 다리', art: '🌾🌉<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 5, type: 'ribbon', name: '5월 초단', label: '초단', desc: '초단 띠', art: '🌾📜<br><span class="text-[9px] text-red-600 font-bold">초단</span>' },
+            { month: 5, type: 'pi', name: '5월 피1', label: '피', desc: '일반 피', art: '🌾<br><span class="text-[9px] text-slate-500">창피</span>' },
+            { month: 5, type: 'pi', name: '5월 피2', label: '피', desc: '일반 피', art: '🌾<br><span class="text-[9px] text-slate-500">창피</span>' },
+
+            // 6월: 모란 (모란과 나비, 청단, 피)
+            { month: 6, type: 'animal', name: '6월 牡丹 나비', label: '동물', desc: '모란 나비', art: '🌺🦋<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 6, type: 'ribbon', name: '6월 청단', label: '청단', desc: '청단 띠', art: '🌺📜<br><span class="text-[9px] text-blue-600 font-bold">청단</span>' },
+            { month: 6, type: 'pi', name: '6월 피1', label: '피', desc: '일반 피', art: '🌺<br><span class="text-[9px] text-slate-500">모란피</span>' },
+            { month: 6, type: 'pi', name: '6월 피2', label: '피', desc: '일반 피', art: '🌺<br><span class="text-[9px] text-slate-500">모란피</span>' },
+
+            // 7월: 홍싸리 (싸리와 멧돼지, 초단, 피)
+            { month: 7, type: 'animal', name: '7월 萩싸리 멧돼지', label: '동물', desc: '싸리 멧돼지', art: '🌿🐗<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 7, type: 'ribbon', name: '7월 초단', label: '초단', desc: '초단 띠', art: '🌿📜<br><span class="text-[9px] text-red-600 font-bold">초단</span>' },
+            { month: 7, type: 'pi', name: '7월 피1', label: '피', desc: '일반 피', art: '🌿<br><span class="text-[9px] text-slate-500">싸리피</span>' },
+            { month: 7, type: 'pi', name: '7월 피2', label: '피', desc: '일반 피', art: '🌿<br><span class="text-[9px] text-slate-500">싸리피</span>' },
+
+            // 8월: 공산 (달과 기러기, 광, 피)
+            { month: 8, type: 'gwang', name: '8월 空山 광', label: '광', desc: '공산 둥근달 광', art: '🌕🦆<br><span class="text-[9px] text-red-600 font-bold">光</span>' },
+            { month: 8, type: 'animal', name: '8월 기러기', label: '새', desc: '고도리 기러기', art: '🌾🦆<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 8, type: 'pi', name: '8월 피1', label: '피', desc: '일반 피', art: '🌾<br><span class="text-[9px] text-slate-500">공피</span>' },
+            { month: 8, type: 'pi', name: '8월 피2', label: '피', desc: '일반 피', art: '🌾<br><span class="text-[9px] text-slate-500">공피</span>' },
+
+            // 9월: 국진 (국화와 술잔, 청단, 쌍피)
+            { month: 9, type: 'animal', name: '9월 菊진 술잔(쌍피)', label: '쌍피', desc: '국진 국주 (쌍피)', art: '🌼🍶<br><span class="text-[9px] text-purple-600 font-bold">쌍피</span>' },
+            { month: 9, type: 'ribbon', name: '9월 청단', label: '청단', desc: '청단 띠', art: '🌼📜<br><span class="text-[9px] text-blue-600 font-bold">청단</span>' },
+            { month: 9, type: 'pi', name: '9월 피1', label: '피', desc: '일반 피', art: '🌼<br><span class="text-[9px] text-slate-500">국피</span>' },
+            { month: 9, type: 'pi', name: '9월 피2', label: '피', desc: '일반 피', art: '🌼<br><span class="text-[9px] text-slate-500">국피</span>' },
+
+            // 10월: 단풍 (단풍과 사슴, 청단, 피)
+            { month: 10, type: 'animal', name: '10월 楓鹿 사슴', label: '동물', desc: '단풍 사슴', art: '🍁🦌<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 10, type: 'ribbon', name: '10월 청단', label: '청단', desc: '청단 띠', art: '🍁📜<br><span class="text-[9px] text-blue-600 font-bold">청단</span>' },
+            { month: 10, type: 'pi', name: '10월 피1', label: '피', desc: '일반 피', art: '🍁<br><span class="text-[9px] text-slate-500">단피</span>' },
+            { month: 10, type: 'pi', name: '10월 피2', label: '피', desc: '일반 피', art: '🍁<br><span class="text-[9px] text-slate-500">단피</span>' },
+
+            // 11월: 오동 (오동과 봉황, 광, 쌍피)
+            { month: 11, type: 'gwang', name: '11월 梧桐 광', label: '광', desc: '오동 광 (똥광)', art: '🌿🐦<br><span class="text-[9px] text-red-600 font-bold">光</span>' },
+            { month: 11, type: 'pi', name: '11월 쌍피', label: '쌍피', desc: '오동 쌍피', art: '🌿⭐<br><span class="text-[9px] text-purple-600 font-bold">쌍피</span>', isDoublePi: true },
+            { month: 11, type: 'pi', name: '11월 피1', label: '피', desc: '일반 피', art: '🌿<br><span class="text-[9px] text-slate-500">똥피</span>' },
+            { month: 11, type: 'pi', name: '11월 피2', label: '피', desc: '일반 피', art: '🌿<br><span class="text-[9px] text-slate-500">똥피</span>' },
+
+            // 12월: 비 (버들와 똥칠이, 비광, 동물, 띠, 쌍피)
+            { month: 12, type: 'gwang', name: '12월 雨 광(비광)', label: '광', desc: '비광 (오동광 아님)', art: '🌧️🧙‍♂️<br><span class="text-[9px] text-red-600 font-bold">비광</span>' },
+            { month: 12, type: 'animal', name: '12월 똥칠이 동물', label: '동물', desc: '비 제비/사람', art: '🌧️🐦<br><span class="text-[9px] text-amber-700 font-bold">열끗</span>' },
+            { month: 12, type: 'ribbon', name: '12월 띠', label: '띠', desc: '비 띠', art: '🌧️📜<br><span class="text-[9px] text-slate-600 font-bold">띠</span>' },
+            { month: 12, type: 'pi', name: '12월 쌍피', label: '쌍피', desc: '비 쌍피', art: '🌧️⭐<br><span class="text-[9px] text-purple-600 font-bold">쌍피</span>', isDoublePi: true }
+        ];
+
+        let deck = [];
+        let playerHand = [];
+        let comHand = [];
+        let floor = [];
+        let playerCaptured = [];
+        let comCaptured = [];
+        let currentTurn = 'player';
+        let playerScore = 0;
+        let comScore = 0;
+        let playerGoCount = 0;
+        let selectedHandCardIndex = null;
+        let pendingGoStop = false;
+
+        function restartGame() {
+            closeAllModals();
+            deck = JSON.parse(JSON.stringify(CARD_TEMPLATE));
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+
+            playerHand = [];
+            comHand = [];
+            floor = [];
+            playerCaptured = [];
+            comCaptured = [];
+            playerScore = 0;
+            comScore = 0;
+            playerGoCount = 0;
+            selectedHandCardIndex = null;
+
+            for (let i = 0; i < 10; i++) {
+                playerHand.push(deck.pop());
+                comHand.push(deck.pop());
+            }
+            for (let i = 0; i < 8; i++) {
+                floor.push(deck.pop());
+            }
+
+            currentTurn = Math.random() < 0.5 ? 'player' : 'com';
+            updateUI();
+            setStatusMessage(currentTurn === 'player' ? '게임 시작! 플레이어 턴입니다. 손패를 선택하세요.' : '게임 시작! 컴퓨터가 먼저 시작합니다.');
+
+            if (currentTurn === 'com') {
+                setTimeout(comTurnPlay, 1000);
+            }
+        }
+
+        function toggleModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.toggle('hidden');
+        }
+
+        function closeAllModals() {
+            ['guideModal', 'rulesModal', 'goStopModal', 'resultModal'].forEach(id => {
+                const m = document.getElementById(id);
+                if (m) m.classList.add('hidden');
+            });
+        }
+
+        function setStatusMessage(msg) {
+            const msgEl = document.getElementById('gameStatusMsg');
+            if (msgEl) msgEl.innerText = msg;
+        }
+
+        function updateUI() {
+            const deckCountEl = document.getElementById('deckCountText');
+            if (deckCountEl) deckCountEl.innerText = deck.length;
+
+            const pIndicator = document.getElementById('playerTurnIndicator');
+            const cIndicator = document.getElementById('comTurnIndicator');
+            if (pIndicator && cIndicator) {
+                if (currentTurn === 'player') {
+                    pIndicator.classList.remove('hidden');
+                    cIndicator.classList.add('hidden');
+                } else {
+                    pIndicator.classList.add('hidden');
+                    cIndicator.classList.remove('hidden');
+                }
+            }
+
+            const pScoreText = document.getElementById('playerScoreText');
+            const cScoreText = document.getElementById('comScoreText');
+            const pCapCount = document.getElementById('playerCapturedCount');
+            const cCapCount = document.getElementById('comCapturedCount');
+
+            if (pScoreText) pScoreText.innerText = `점수: ${playerScore}점 (고 ${playerGoCount}회)`;
+            if (cScoreText) cScoreText.innerText = `점수: ${comScore}점`;
+            if (pCapCount) pCapCount.innerText = playerCaptured.length;
+            if (cCapCount) cCapCount.innerText = comCaptured.length;
+
+            // Computer Hand
+            const comHandEl = document.getElementById('comHandContainer');
+            if (comHandEl) {
+                comHandEl.innerHTML = '';
+                comHand.forEach(() => {
+                    const cardDiv = document.createElement('div');
+                    cardDiv.className = 'hwatu-card card-back !w-9 !h-12 sm:!w-10 sm:!h-14';
+                    comHandEl.appendChild(cardDiv);
+                });
+            }
+
+            // Computer Captured
+            const comCapEl = document.getElementById('comCapturedContainer');
+            if (comCapEl) {
+                comCapEl.innerHTML = comCaptured.length === 0 ? '<span class="text-xs text-slate-500 italic">컴퓨터 획득 패 영역</span>' : '';
+                comCaptured.forEach(card => {
+                    comCapEl.appendChild(createMiniCardElement(card));
+                });
+            }
+
+            // Player Hand
+            const playerHandEl = document.getElementById('playerHandContainer');
+            if (playerHandEl) {
+                playerHandEl.innerHTML = '';
+                playerHand.forEach((card, index) => {
+                    const isSelected = selectedHandCardIndex === index;
+                    playerHandEl.appendChild(createCardElement(card, index, true, isSelected));
+                });
+            }
+
+            // Floor
+            const floorEl = document.getElementById('floorContainer');
+            if (floorEl) {
+                floorEl.innerHTML = '';
+                floor.forEach((card, index) => {
+                    floorEl.appendChild(createCardElement(card, index, false, false));
+                });
+            }
+
+            // Player Captured
+            const playerCapEl = document.getElementById('playerCapturedContainer');
+            if (playerCapEl) {
+                playerCapEl.innerHTML = playerCaptured.length === 0 ? '<span class="text-xs text-slate-500 italic">획득한 패가 여기에 정리됩니다</span>' : '';
+                playerCaptured.forEach(card => {
+                    playerCapEl.appendChild(createMiniCardElement(card));
+                });
+            }
+        }
+
+        function createCardElement(card, index, isPlayerHand, isSelected = false) {
+            const div = document.createElement('div');
+            let baseClass = 'hwatu-card flex flex-col justify-between p-1 ';
+            if (isSelected) baseClass += 'selected ';
+            if (!isPlayerHand && currentTurn === 'player' && selectedHandCardIndex !== null) {
+                baseClass += 'border-amber-400 ring-2 ring-amber-400 animate-pulse ';
+            }
+            div.className = baseClass;
+            
+            let monthColor = 'text-amber-900';
+            if ([1, 3, 8, 11, 12].includes(card.month)) {
+                monthColor = 'text-red-700 font-black';
+            }
+
+            div.innerHTML = `
+                <div class="flex justify-between items-center text-[10px] font-bold ${monthColor} border-b border-amber-200/60 pb-0.5">
+                    <span>${card.month}월</span>
+                    <span class="text-[8px] px-1 bg-amber-200/80 rounded text-amber-900 font-semibold">${card.label}</span>
+                </div>
+                <div class="flex-1 flex flex-col items-center justify-center text-center my-0.5">
+                    <div class="text-base sm:text-lg leading-tight">${card.art}</div>
+                </div>
+                <div class="text-[7px] text-slate-500 text-center truncate bg-amber-100/60 rounded px-0.5">${card.desc}</div>
+            `;
+
+            if (isPlayerHand) {
+                div.onclick = () => onPlayerHandClick(index);
+            } else if (currentTurn === 'player' && selectedHandCardIndex !== null) {
+                div.onclick = () => onFloorCardClick(index);
+            }
+
+            return div;
+        }
+
+        function createMiniCardElement(card) {
+            const div = document.createElement('div');
+            div.className = 'w-9 h-12 rounded bg-amber-50 border border-amber-300 text-[9px] p-0.5 flex flex-col justify-between shadow-sm';
+            div.innerHTML = `
+                <div class="font-bold text-amber-900 flex justify-between text-[8px]">
+                    <span>${card.month}월</span>
+                    <span class="text-[7px] text-red-600">${card.label}</span>
+                </div>
+                <div class="text-center text-xs leading-none">${card.art.split('<br>')[0]}</div>
+            `;
+            return div;
+        }
+
+        function onPlayerHandClick(index) {
+            if (currentTurn !== 'player') return;
+            selectedHandCardIndex = index;
+            updateUI();
+            setStatusMessage(`[${playerHand[index].month}월] 패를 냈습니다. 바닥에서 매칭할 패를 선택하세요.`);
+
+            const chosenCard = playerHand[index];
+            const matchingFloorIndices = [];
+            floor.forEach((fCard, fIdx) => {
+                if (fCard.month === chosenCard.month) {
+                    matchingFloorIndices.push(fIdx);
+                }
+            });
+
+            if (matchingFloorIndices.length === 0) {
+                setTimeout(() => executePlayerMove(index, null), 300);
+            } else if (matchingFloorIndices.length === 1) {
+                setTimeout(() => executePlayerMove(index, matchingFloorIndices[0]), 300);
+            } else {
+                setStatusMessage(`바닥에 동일한 월이 2장 있습니다. 가져갈 패를 클릭하세요!`);
+            }
+        }
+
+        function onFloorCardClick(floorIndex) {
+            if (currentTurn !== 'player' || selectedHandCardIndex === null) return;
+            const chosenCard = playerHand[selectedHandCardIndex];
+            const targetCard = floor[floorIndex];
+
+            if (chosenCard.month !== targetCard.month) {
+                setStatusMessage('월이 일치하지 않습니다. 같은 월의 패를 선택해주세요.');
+                return;
+            }
+
+            executePlayerMove(selectedHandCardIndex, floorIndex);
+        }
+
+        function executePlayerMove(handIdx, floorIdx) {
+            const card = playerHand.splice(handIdx, 1)[0];
+            selectedHandCardIndex = null;
+
+            let capturedGroup = [];
+            if (floorIdx !== null && floorIdx !== undefined && floor[floorIdx]) {
+                const fCard = floor.splice(floorIdx, 1)[0];
+                capturedGroup.push(card, fCard);
+            } else {
+                floor.push(card);
+            }
+
+            if (deck.length > 0) {
+                const flippedCard = deck.pop();
+                const matchIdx = floor.findIndex(f => f.month === flippedCard.month);
+                if (matchIdx !== -1) {
+                    const fCard = floor.splice(matchIdx, 1)[0];
+                    capturedGroup.push(flippedCard, fCard);
+                    setStatusMessage(`뒤집은 패 [${flippedCard.month}월]가 바닥 패와 매칭되었습니다!`);
+                } else {
+                    floor.push(flippedCard);
+                    setStatusMessage(`뒤집은 패 [${flippedCard.month}월]가 바닥에 깔렸습니다.`);
+                }
+            }
+
+            if (capturedGroup.length > 0) {
+                capturedGroup.forEach(c => {
+                    playerCaptured.push(c);
+                    if (c.type === 'pi' && c.isDoublePi) {
+                        playerCaptured.push({ ...c, isExtraPi: true });
+                    }
+                });
+            }
+
+            calculateScores();
+            updateUI();
+
+            if (playerHand.length === 0 && comHand.length === 0) {
+                endGame();
+                return;
+            }
+
+            currentTurn = 'com';
+            setTimeout(comTurnPlay, 1200);
+        }
+
+        function comTurnPlay() {
+            if (comHand.length === 0) {
+                if (playerHand.length === 0) endGame();
+                return;
+            }
+
+            setStatusMessage('컴퓨터가 생각 중입니다...');
+
+            setTimeout(() => {
+                let chosenHandIdx = 0;
+                let targetFloorIdx = null;
+
+                for (let i = 0; i < comHand.length; i++) {
+                    const cCard = comHand[i];
+                    const fIdx = floor.findIndex(f => f.month === cCard.month);
+                    if (fIdx !== -1) {
+                        chosenHandIdx = i;
+                        targetFloorIdx = fIdx;
+                        break;
+                    }
+                }
+
+                const card = comHand.splice(chosenHandIdx, 1)[0];
+                let capturedGroup = [];
+
+                if (targetFloorIdx !== null) {
+                    const fCard = floor.splice(targetFloorIdx, 1)[0];
+                    capturedGroup.push(card, fCard);
+                    setStatusMessage(`컴퓨터가 [${card.month}월] 패로 매칭했습니다.`);
+                } else {
+                    floor.push(card);
+                    setStatusMessage(`컴퓨터가 [${card.month}월] 패를 바닥에 깔았습니다.`);
+                }
+
+                if (deck.length > 0) {
+                    const flippedCard = deck.pop();
+                    const matchIdx = floor.findIndex(f => f.month === flippedCard.month);
+                    if (matchIdx !== -1) {
+                        const fCard = floor.splice(matchIdx, 1)[0];
+                        capturedGroup.push(flippedCard, fCard);
+                    } else {
+                        floor.push(flippedCard);
+                    }
+                }
+
+                if (capturedGroup.length > 0) {
+                    capturedGroup.forEach(c => {
+                        comCaptured.push(c);
+                        if (c.type === 'pi' && c.isDoublePi) {
+                            comCaptured.push({ ...c, isExtraPi: true });
+                        }
+                    });
+                }
+
+                calculateScores();
+                updateUI();
+
+                if (playerHand.length === 0 && comHand.length === 0) {
+                    endGame();
+                    return;
+                }
+
+                currentTurn = 'player';
+                setStatusMessage('컴퓨터 턴 완료! 플레이어 차례입니다.');
+            }, 1000);
+        }
+
+        function calculateScores() {
+            playerScore = evaluateScore(playerCaptured);
+            comScore = evaluateScore(comCaptured);
+
+            if (playerScore >= 3 && !pendingGoStop && playerGoCount === 0) {
+                pendingGoStop = true;
+                const goTitle = document.getElementById('goStopTitle');
+                const goDesc = document.getElementById('goStopDesc');
+                if (goTitle) goTitle.innerText = `${playerScore}점 달성!`;
+                if (goDesc) goDesc.innerText = `현재 ${playerScore}점입니다. GO를 선언하시겠습니까, STOP하시겠습니까?`;
+                toggleModal('goStopModal');
+            }
+        }
+
+        function evaluateScore(capturedList) {
+            let score = 0;
+            const gwangs = capturedList.filter(c => c.type === 'gwang');
+            const animals = capturedList.filter(c => c.type === 'animal');
+            const ribbons = capturedList.filter(c => c.type === 'ribbon');
+
+            if (gwangs.length === 5) score += 15;
+            else if (gwangs.length === 4) score += 4;
+            else if (gwangs.length === 3) {
+                const hasBiGwang = gwangs.some(c => c.month === 12);
+                score += hasBiGwang ? 2 : 3;
+            }
+
+            const godoriCards = capturedList.filter(c => [2, 4, 8].includes(c.month) && c.type === 'animal');
+            if (godoriCards.length >= 3) score += 5;
+
+            if (animals.length >= 5) score += (animals.length - 4);
+
+            const hongdan = ribbons.filter(c => [1, 2, 3].includes(c.month));
+            const cheongdan = ribbons.filter(c => [6, 9, 10].includes(c.month));
+            const chodan = ribbons.filter(c => [4, 5, 7].includes(c.month));
+
+            if (hongdan.length >= 3) score += 3;
+            if (cheongdan.length >= 3) score += 3;
+            if (chodan.length >= 3) score += 3;
+
+            if (ribbons.length >= 5) score += (ribbons.length - 4);
+
+            const totalPiCount = capturedList.filter(c => c.type === 'pi' || c.isExtraPi).length;
+            if (totalPiCount >= 10) score += (totalPiCount - 9);
+
+            return score;
+        }
+
+        function handleGo() {
+            playerGoCount++;
+            pendingGoStop = false;
+            toggleModal('goStopModal');
+            setStatusMessage(`고! (${playerGoCount}고 선언) 게임을 계속 진행합니다.`);
+        }
+
+        function handleStop() {
+            pendingGoStop = false;
+            toggleModal('goStopModal');
+            endGame(true);
+        }
+
+        function endGame(isStopCalled = false) {
+            closeAllModals();
+            let winnerTitle = '';
+            let winnerEmoji = '🏆';
+
+            if (playerScore > comScore || isStopCalled) {
+                winnerTitle = '플레이어 승리!';
+                winnerEmoji = '🎉';
+            } else if (comScore > playerScore) {
+                winnerTitle = '컴퓨터 승리!';
+                winnerEmoji = '🤖';
+            } else {
+                winnerTitle = '무승부!';
+                winnerEmoji = '🤝';
+            }
+
+            const resEmoji = document.getElementById('resultEmoji');
+            const resTitle = document.getElementById('resultTitle');
+            const finalP = document.getElementById('finalPlayerScore');
+            const finalC = document.getElementById('finalComScore');
+
+            if (resEmoji) resEmoji.innerText = winnerEmoji;
+            if (resTitle) resTitle.innerText = winnerTitle;
+            if (finalP) finalP.innerText = `${playerScore}점 (고 ${playerGoCount}회)`;
+            if (finalC) finalC.innerText = `${comScore}점`;
+            toggleModal('resultModal');
+        }
+
+        window.onload = function() {
+            restartGame();
+        };
+    </script>
+</body>
+</html>
